@@ -68,9 +68,19 @@ internal sealed unsafe class LlamaEngine : IDisposable
             contextParams.ContextLength = (uint)contextLength;
             contextParams.MaxSequences = 1;
             contextParams.NoPerf = 1;
+            // Full-size chat memory is fastest on long chats. When it does not fit, 8-bit memory takes
+            // about half the space for a small speed cost; it needs flash attention, which Vulkan supports.
+            var cacheType = "f16";
             context = LlamaNative.InitFromModel(model, contextParams);
             if (context == IntPtr.Zero)
-                throw new RuntimeException("gpu_context_create", "The GPU does not have enough memory for this conversation length. Choose a shorter context.");
+            {
+                cacheType = "q8_0";
+                contextParams.KeyCacheType = contextParams.ValueCacheType = LlamaNative.TypeQ8_0;
+                contextParams.FlashAttentionType = LlamaNative.FlashAttentionEnabled;
+                context = LlamaNative.InitFromModel(model, contextParams);
+            }
+            if (context == IntPtr.Zero)
+                throw new RuntimeException("gpu_context_create", "The GPU does not have enough memory for this conversation length. Close other apps and retry.");
             if (LlamaNative.ContextSize(context) < contextLength)
                 throw new RuntimeException("gpu_context_create", "The GPU engine could not reserve the selected conversation length.");
 
@@ -84,7 +94,8 @@ internal sealed unsafe class LlamaEngine : IDisposable
             fixed (byte* name = nameBuffer) length = LlamaNative.ModelDescription(model, name, (nuint)nameBuffer.Length);
             var ready = new GpuWorkerReady(Environment.ProcessId, LlamaNative.Text(LlamaNative.Version()) ?? "unknown",
                 "Vulkan", description, memory, LlamaNative.ModelLayerCount(model), contextLength,
-                LlamaNative.ModelTrainedContext(model), Encoding.UTF8.GetString(nameBuffer, 0, Math.Clamp(length, 0, nameBuffer.Length)));
+                LlamaNative.ModelTrainedContext(model), Encoding.UTF8.GetString(nameBuffer, 0, Math.Clamp(length, 0, nameBuffer.Length)),
+                cacheType);
             return new LlamaEngine(devices, model, context, vocab, batch, template, contextLength, ready);
         }
         catch

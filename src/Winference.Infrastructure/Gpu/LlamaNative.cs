@@ -81,6 +81,8 @@ internal static unsafe class LlamaNative
     public const int SplitModeNone = 0;
     public const int LogLevelWarn = 3;
     public const uint DefaultSeed = 0xFFFFFFFF;
+    public const int TypeQ8_0 = 8; // GGML_TYPE_Q8_0
+    public const int FlashAttentionEnabled = 1; // LLAMA_FLASH_ATTN_TYPE_ENABLED
 
     // ggml (device registry and logging)
     public static delegate* unmanaged[Cdecl]<byte*, void> BackendLoadAllFromPath;

@@ -103,7 +103,7 @@ public sealed class LlamaGpuBackend(
                 engine = "llama.cpp " + ready.EngineVersion, runtimeTag = runtime.ReleaseTag,
                 modelPath = registration.ModelPath, modelSha256 = registration.Sha256, ready.ModelDescription,
                 ready.Device, ready.DeviceDescription, ready.DeviceMemoryBytes, ready.Layers,
-                ready.ContextLength, ready.TrainedContextLength
+                ready.ContextLength, ready.TrainedContextLength, ready.CacheType
             });
             _session = new RuntimeSession(sessionId, 0, profile, new Uri("net.pipe://localhost/" + pipeName),
                 "llama.cpp " + runtime.ReleaseTag, "GPU · " + ready.DeviceDescription, profile.ContextLength, proof);

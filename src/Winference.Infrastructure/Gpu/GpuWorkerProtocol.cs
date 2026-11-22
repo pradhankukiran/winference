@@ -16,7 +16,8 @@ public sealed record GpuWorkerRequest(string Op, IReadOnlyList<GpuWorkerMessage>
 
 /// <summary>What the worker reports once the model is loaded on the GPU.</summary>
 public sealed record GpuWorkerReady(int ProcessId, string EngineVersion, string Device, string DeviceDescription,
-    long? DeviceMemoryBytes, int Layers, int ContextLength, int TrainedContextLength, string ModelDescription);
+    long? DeviceMemoryBytes, int Layers, int ContextLength, int TrainedContextLength, string ModelDescription,
+    string CacheType = "f16");
 
 /// <summary>
 /// A message from the worker. Type is "ready", "count", "text", "reasoning", "usage", "done" or "error".

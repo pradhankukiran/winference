@@ -238,7 +238,9 @@ public sealed class LlamaGpuBackend(
                 owned.Dispose();
                 _owned = null;
             }
-            _writer?.Dispose(); _writer = null;
+            // A stop line left unsent to a worker that already exited would fail again here; drop it.
+            try { _writer?.Dispose(); } catch (IOException) { }
+            _writer = null;
             _pipe?.Dispose(); _pipe = null;
             if (_reading is not null) { try { await _reading.ConfigureAwait(false); } catch (Exception) { } _reading = null; }
             _events = null;

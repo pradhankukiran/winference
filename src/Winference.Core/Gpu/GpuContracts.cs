@@ -2,11 +2,14 @@ using Winference.Core.Models;
 
 namespace Winference.Core.Gpu;
 
-/// <summary>Header facts from an existing GGUF, not a hardware qualification or memory-fit promise.</summary>
+/// <summary>
+/// Header facts from an existing GGUF, not a hardware qualification or memory-fit promise.
+/// CacheValuesPerToken is how many numbers the chat memory keeps for each token, when the header says.
+/// </summary>
 public sealed record GgufModelMetadata(
     string DisplayName, string Architecture, string Quantization,
     int? MaximumContextLength, string TokenizerModel, string ChatTemplate,
-    ulong TensorCount, uint Version);
+    ulong TensorCount, uint Version, long? CacheValuesPerToken = null);
 
 /// <summary>References an externally owned file. Registering never copies, downloads or loads it.</summary>
 public sealed record GpuModelRegistration(

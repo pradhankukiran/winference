@@ -30,6 +30,27 @@ public sealed record GpuCatalogModel(
     public static int ContextFor(int? modelDefault) =>
         Math.Max(256, Math.Min(MaximumContextLength, modelDefault ?? FallbackContextLength) / 256 * 256);
 
+    /// <summary>Kept free for Windows, the screen and the engine's working buffers (about 1 GB measured).</summary>
+    public const long ReservedGpuBytes = 2048L * 1024 * 1024;
+    /// <summary>A model that barely fits still gets this much, so it can hold a short chat.</summary>
+    public const int MinimumFittedContextLength = 4096;
+
+    /// <summary>
+    /// The model's default length, shortened when the model and its chat memory would not fit in the
+    /// GPU's memory. The plan stores the memory at 8 bits per number (34 bytes per 32 numbers), which the
+    /// engine falls back to when full-size memory does not fit, plus the working buffers that grow with
+    /// the length: 36 bytes per 32 numbers in all, measured on the Radeon 860M. Unknown sizes keep the default.
+    /// </summary>
+    public static int ContextFor(int? modelDefault, long modelBytes, long? cacheValuesPerToken, long? gpuBytes)
+    {
+        var length = ContextFor(modelDefault);
+        if (cacheValuesPerToken is not > 0 || gpuBytes is not > 0) return length;
+        var spare = gpuBytes.Value - modelBytes - ReservedGpuBytes;
+        var fits = spare <= 0 ? 0 : spare * 32 / (cacheValuesPerToken.Value * 36);
+        var fitted = (int)Math.Min(fits, MaximumContextLength) / 256 * 256;
+        return Math.Min(length, Math.Max(MinimumFittedContextLength, fitted));
+    }
+
     public string ArtifactId => "sha256:" + Sha256;
     public int ProfileContextLength => ContextFor(ContextLength);
     public string ProfileId => $"gguf-{Sha256}-vulkan-c{ProfileContextLength}";

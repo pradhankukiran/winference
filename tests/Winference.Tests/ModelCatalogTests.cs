@@ -256,4 +256,17 @@ public sealed class GpuContextLengthTests
     [InlineData(null, 4096)]
     public void A_gpu_model_uses_its_own_default_length(int? modelDefault, int expected) =>
         Assert.Equal(expected, Winference.Infrastructure.Models.GpuCatalogModel.ContextFor(modelDefault));
+
+    private const long Gpu860M = 12437L * 1024 * 1024; // what the Vulkan driver reports on a 24 GB Ryzen AI 7 350
+
+    [Theory]
+    [InlineData(32768, 1_960_000_000L, 18432L, Gpu860M, 32768)]   // Qwen 2.5 3B fits at its default
+    [InlineData(131072, 4_920_739_232L, 65536L, Gpu860M, 80896)]  // Llama 3.1 8B is shortened to fit
+    [InlineData(128000, 2_491_874_272L, 65536L, Gpu860M, 113920)] // Phi-4 mini: 114,688 loads here, 127,488 does not
+    [InlineData(131072, 20_000_000_000L, 65536L, Gpu860M, 4096)]  // too big: keep a short chat and let loading decide
+    [InlineData(2048, 20_000_000_000L, 65536L, Gpu860M, 2048)]    // never longer than the model's own default
+    [InlineData(131072, 4_920_739_232L, null, Gpu860M, 131072)]   // unknown memory use keeps the default
+    [InlineData(131072, 4_920_739_232L, 65536L, null, 131072)]    // unknown GPU keeps the default
+    public void A_gpu_model_is_shortened_to_fit_the_gpu(int? modelDefault, long modelBytes, long? valuesPerToken, long? gpuBytes, int expected) =>
+        Assert.Equal(expected, Winference.Infrastructure.Models.GpuCatalogModel.ContextFor(modelDefault, modelBytes, valuesPerToken, gpuBytes));
 }

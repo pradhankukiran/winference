@@ -62,6 +62,8 @@ public sealed class GpuEngineTests(ITestOutputHelper output)
         var runtime = new GpuRuntimeAcquisition(dataRoot);
         await runtime.AcquireAsync(new Progress<SetupProgress>());
         var registration = await new GpuModelService(dataRoot).RegisterAsync(modelPath);
+        output.WriteLine($"GPU memory {GpuMemory.AmdGpuBytes() / (1024 * 1024)} MiB; chat memory {registration.Metadata.CacheValuesPerToken} numbers per token; length {registration.ContextLength}");
+        Assert.True(registration.Metadata.CacheValuesPerToken > 0, "The GGUF header should give the chat memory size.");
         var backend = new LlamaGpuBackend(registration, runtime.ExpectedInstallation, worker);
         await using var broker = new RuntimeBroker(backend, TimeSpan.FromSeconds(30));
 

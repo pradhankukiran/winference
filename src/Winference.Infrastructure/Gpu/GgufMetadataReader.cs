@@ -61,6 +61,8 @@ public static class GgufMetadataReader
                     if (type == 9) throw Invalid("The GGUF contains an unsupported array in its chat model settings.");
                     values[key] = reader.Scalar(type);
                 }
+                // Layer and head counts size the chat memory. Some models list them per layer; those are skipped.
+                else if (IsShapeKey(key) && type != 9) values[key] = reader.Scalar(type);
                 else reader.SkipValue(type);
             }
             foreach (var setting in values.Keys.Where(key => key is "general.file_type" or "general.alignment" or "split.count" || key.EndsWith(".context_length", StringComparison.Ordinal)))
@@ -112,7 +114,8 @@ public static class GgufMetadataReader
             name = SanitizeName(name);
             var fileType = Number(values, "general.file_type");
             var quantization = fileType is { } kind ? FileTypes.GetValueOrDefault(kind, "Unknown") : "Unknown";
-            return new(name, architecture, quantization, context, tokenizer, template, tensorCount, version);
+            return new(name, architecture, quantization, context, tokenizer, template, tensorCount, version,
+                CacheValuesPerToken(values, architecture));
         }
         catch (Exception error) when (error is EndOfStreamException or DecoderFallbackException or OverflowException)
         {
@@ -123,6 +126,27 @@ public static class GgufMetadataReader
     private static bool Wanted(string key) => key is "general.name" or "general.architecture" or "general.file_type" or "general.alignment" or
         "general.type" or "tokenizer.ggml.model" or "tokenizer.chat_template" or "split.count" ||
         key.EndsWith(".context_length", StringComparison.Ordinal);
+    private static bool IsShapeKey(string key) => key.EndsWith(".block_count", StringComparison.Ordinal) ||
+        key.EndsWith(".embedding_length", StringComparison.Ordinal) || key.EndsWith(".attention.head_count", StringComparison.Ordinal) ||
+        key.EndsWith(".attention.head_count_kv", StringComparison.Ordinal) || key.EndsWith(".attention.key_length", StringComparison.Ordinal) ||
+        key.EndsWith(".attention.value_length", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Keys and values kept per token: layers × memory heads × (key size + value size). Models that keep
+    /// less (sliding windows, shared heads) are counted as if they kept it all, so the plan errs on the safe side.
+    /// </summary>
+    private static long? CacheValuesPerToken(Dictionary<string, object?> values, string architecture)
+    {
+        var layers = Number(values, architecture + ".block_count");
+        var heads = Number(values, architecture + ".attention.head_count");
+        var memoryHeads = Number(values, architecture + ".attention.head_count_kv") ?? heads;
+        var width = Number(values, architecture + ".embedding_length");
+        var keySize = Number(values, architecture + ".attention.key_length") ?? (heads > 0 ? width / heads : null);
+        var valueSize = Number(values, architecture + ".attention.value_length") ?? keySize;
+        if (layers is not (> 0 and <= 4096) || memoryHeads is not (> 0 and <= 4096) ||
+            keySize is not (> 0 and <= 65536) || valueSize is not (> 0 and <= 65536)) return null;
+        return (long)(layers.Value * memoryHeads.Value * (keySize.Value + valueSize.Value));
+    }
     private static string Text(Dictionary<string, object?> values, string key) => values.GetValueOrDefault(key) as string ?? string.Empty;
     private static ulong? Number(Dictionary<string, object?> values, string key) => values.GetValueOrDefault(key) switch
     {

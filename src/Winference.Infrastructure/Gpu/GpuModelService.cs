@@ -58,7 +58,7 @@ public sealed class GpuModelService
         var after = new FileInfo(fullPath);
         if (file.Length != length || after.Length != length || after.LastWriteTimeUtc != modified)
             throw new RuntimeException("gpu_model_changed", "The model changed while it was being verified. Finish the download and choose it again.");
-        var context = GpuCatalogModel.ContextFor(metadata.MaximumContextLength);
+        var context = GpuCatalogModel.ContextFor(metadata.MaximumContextLength, length, metadata.CacheValuesPerToken, GpuMemory.AmdGpuBytes());
         var modelId = "gguf:" + digest;
         var profile = Profile(modelId, digest, context, Path.GetFileName(fullPath));
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);

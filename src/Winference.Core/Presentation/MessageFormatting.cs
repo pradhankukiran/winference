@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Winference.App.Presentation;
+namespace Winference.Core.Presentation;
 
 public enum MessageBlockKind { Paragraph, Heading, ListItem, Quote, Code, Table }
 public enum MessageInlineKind { Text, Strong, Code }

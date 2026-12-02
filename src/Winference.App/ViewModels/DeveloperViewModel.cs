@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Microsoft.UI.Dispatching;
+using Winference.App.Diagnostics;
 using Winference.App.Services;
 using Winference.Infrastructure.Developer;
 using Winference.Infrastructure.Selection;
@@ -57,7 +58,7 @@ public sealed class DeveloperViewModel : INotifyPropertyChanged
             if (_isOn == value) return;
             _isOn = value;
             OnPropertyChanged();
-            _ = ApplyAsync();
+            FireAndForget.Observe(ApplyAsync(), ReportChangeFailure);
         }
     }
 
@@ -73,7 +74,7 @@ public sealed class DeveloperViewModel : INotifyPropertyChanged
             OnPropertyChanged();
             OnPropertyChanged(nameof(Address));
             _preferences.Write(_preferences.Read() with { ServerPort = port });
-            if (_isOn) _ = ApplyAsync();
+            if (_isOn) FireAndForget.Observe(ApplyAsync(), ReportChangeFailure);
         }
     }
 
@@ -128,11 +129,21 @@ public sealed class DeveloperViewModel : INotifyPropertyChanged
                 if (!on) await _host.StopAsync();
             } while (port != _port || on != _isOn);
         }
+        catch (Exception error)
+        {
+            ReportChangeFailure(error);
+        }
         finally
         {
             _changing = false;
             OnPropertyChanged(nameof(Status));
         }
+    }
+
+    private void ReportChangeFailure(Exception error)
+    {
+        AppDiagnostics.WriteException("server.apply.failed", error);
+        Error = "The local server couldn't be updated. Switch it off and on, then try again.";
     }
 
     private void RefreshApps()

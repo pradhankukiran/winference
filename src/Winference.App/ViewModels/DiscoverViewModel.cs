@@ -228,9 +228,9 @@ public sealed class DiscoverViewModel : INotifyPropertyChanged
     {
         var visible = _families.Values.Where(Matches).ToArray();
         var filtered = _query.Trim().Length > 0 || _runsOn != ModelFilter.All || _needs != ModelCapabilities.None;
-        var sections = filtered
+        DiscoverSection[] sections = filtered
             ? [new DiscoverSection("Results", visible.OrderByDescending(f => f.IsOnThisPc).ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase))]
-            : BuildSections(visible, _library.MemoryBytes);
+            : BuildSections(visible, _library.MemoryBytes).ToArray();
         Sections.Clear();
         foreach (var section in sections.Where(section => section.Families.Count > 0)) Sections.Add(section);
         Changed(nameof(IsEmpty));

@@ -61,7 +61,7 @@ jobs:
       - name: Build app and installer
         run: scripts\Build-Windows.ps1 -Installer -Version ${{ steps.version.outputs.value }}
 
-      # Tests run after the locked build: their restore rewrites the shared lock files.
+      # Restores and tests against the committed lock file, so CI cannot silently move a package.
       - name: Run unit tests
         run: scripts\Test-Windows.ps1
 

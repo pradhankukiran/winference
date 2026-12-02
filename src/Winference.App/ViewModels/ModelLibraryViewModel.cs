@@ -425,7 +425,9 @@ public sealed class ModelLibraryViewModel : INotifyPropertyChanged
     private void Finish(ModelEntryViewModel entry)
     {
         if (_shell.Chat is { CanLoadModel: true, IsShutDown: false }) Offer(entry);
-        else _dispatcher.TryEnqueue(() => _ = UseAsync(entry));
+        else _dispatcher.TryEnqueue(() => FireAndForget.Observe(UseAsync(entry),
+            error => ReportFailure(error is RuntimeException runtime ? runtime.Message
+                : "That model could not be started. Try again, or check the engine status on the Settings page.")));
     }
 
     private void Offer(ModelEntryViewModel entry)

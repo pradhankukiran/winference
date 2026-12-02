@@ -235,11 +235,19 @@ public sealed class RuntimeBroker(IRuntimeBackend backend, TimeSpan? shutdownTim
     {
         lock (_sync)
         {
-            if (_disposed) return;
+            if (_disposed || _disposing) return;
             _disposing = true;
         }
-        await StopAsync(CancellationToken.None).ConfigureAwait(false);
-        lock (_sync) _disposed = true;
+        try
+        {
+            await StopAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        finally
+        {
+            // A cleanup that fails still leaves this broker spent: no new operation may
+            // start, and a second dispose must not try the same engine again.
+            lock (_sync) _disposed = true;
+        }
         // The gate remains valid if a caller retained a pending operation. It
         // contains no native resource and is intentionally not disposed early.
     }

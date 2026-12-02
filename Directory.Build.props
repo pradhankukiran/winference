@@ -5,5 +5,14 @@
     <LangVersion>14.0</LangVersion>
     <Deterministic>true</Deterministic>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- Winference ships only as an x64 Windows app. Setting the runtime identifier for
+         every project keeps one lock file per project valid for both the app restore
+         (locked, published) and the test restore (locked, no publish). -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <!-- Keep the analyzers that ship with the SDK on, and fail the build on warnings
+         so a new one cannot slip into a release unnoticed. -->
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 </Project>
